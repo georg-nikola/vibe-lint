@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vibe-lint"
+version = "0.1.0"
+description = "Lightweight security scanner for AI-generated Python code"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+keywords = ["security", "linting", "ai", "static-analysis", "pre-commit"]
+dependencies = [
+    "typer>=0.12.0",
+    "rich>=13.0.0",
+    "requests>=2.31.0",
+    "packaging>=24.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+vibe-lint = "vibe_lint.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vibe_lint"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=vibe_lint --cov-report=term-missing --cov-fail-under=75"
+
+[tool.ruff]
+src = ["src"]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]

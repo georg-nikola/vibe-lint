@@ -1,0 +1,8 @@
+- id: vibe-lint
+  name: vibe-lint
+  description: Lightweight security scanner for AI-generated Python code
+  language: python
+  entry: vibe-lint scan
+  types: [python]
+  pass_filenames: true
+  args: ["--offline"]

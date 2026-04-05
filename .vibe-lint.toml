@@ -1,0 +1,10 @@
+[vibe-lint]
+fail_on = "HIGH"
+output_format = "console"
+offline = false
+ignore_patterns = [
+    "*/migrations/*",
+    "*/tests/*",
+    "*_test.py",
+    "test_*.py",
+]

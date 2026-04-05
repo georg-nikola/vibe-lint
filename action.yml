@@ -1,0 +1,37 @@
+name: "vibe-lint"
+description: "Lightweight security scanner for AI-generated Python code"
+author: "vibe-lint"
+
+inputs:
+  paths:
+    description: "Space-separated list of paths to scan"
+    required: false
+    default: "."
+  fail-on:
+    description: "Minimum severity to fail the build (INFO, LOW, MEDIUM, HIGH, CRITICAL)"
+    required: false
+    default: "HIGH"
+  format:
+    description: "Output format (console, json, sarif)"
+    required: false
+    default: "console"
+  offline:
+    description: "Skip PyPI package validation"
+    required: false
+    default: "false"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install vibe-lint
+      shell: bash
+      run: pip install vibe-lint
+
+    - name: Run vibe-lint
+      shell: bash
+      run: |
+        ARGS="${{ inputs.paths }} --fail-on ${{ inputs.fail-on }} --format ${{ inputs.format }}"
+        if [ "${{ inputs.offline }}" = "true" ]; then
+          ARGS="$ARGS --offline"
+        fi
+        vibe-lint scan $ARGS
