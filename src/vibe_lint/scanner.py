@@ -13,6 +13,14 @@ from .rules.base import Rule
 from .rules.packages import PackagesRule
 
 
+# Path components that are always skipped regardless of user config
+_DEFAULT_SKIP_DIRS = frozenset({
+    "venv", ".venv", "env", ".env",
+    "site-packages", "dist-packages",
+    "node_modules", ".git",
+})
+
+
 class Scanner:
     def __init__(self, config: Config, rules: list[Rule] | None = None):
         self._config = config
@@ -51,6 +59,9 @@ class Scanner:
                 for py_file in path.rglob("*.py"):
                     # Skip symlinks that escape the scan root
                     if py_file.is_symlink() and not py_file.resolve().is_relative_to(root):
+                        continue
+                    # Skip vendored/virtual-environment directories
+                    if any(part in _DEFAULT_SKIP_DIRS for part in py_file.parts):
                         continue
                     if not self._is_ignored(py_file):
                         file_findings = self._scan_file(py_file)

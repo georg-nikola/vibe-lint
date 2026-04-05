@@ -34,9 +34,9 @@ _SECRET_VALUE_RE = re.compile(
 )
 
 _PLACEHOLDER_RE = re.compile(
-    r"(?i)(placeholder|example|your[-_]|<[^>]+>|xxx|todo|changeme|"
+    r"(?i)(placeholder|example|your[-_]|<[^>]+>|xxx|todo|changeme|change[-_]me|"
     r"insert[-_]here|replace[-_]me|dummy|fake|test|sample|none|empty|"
-    r"^$)"
+    r"[-_]here$|^$)"
 )
 
 

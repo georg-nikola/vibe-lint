@@ -99,7 +99,10 @@ def scan(
     reporter = get_reporter(config.output_format)
     output = reporter.report(result)
     if output:
-        console.print(output)
+        if config.output_format in ("json", "sarif"):
+            sys.stdout.write(output + "\n")
+        else:
+            console.print(output)
 
     # Exit code
     if result.has_findings_at_or_above(config.fail_on):
