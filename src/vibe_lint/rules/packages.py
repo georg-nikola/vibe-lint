@@ -51,14 +51,14 @@ class PackagesRule:
     metadata = _METADATA
 
     def __init__(self, checker: PyPIChecker | None = None, offline: bool = False):
-        self._checker = checker
+        self._checker = checker if checker is not None else PyPIChecker()
         self._offline = offline
 
     def check(self, tree: ast.AST, source: str, path: Path) -> list[Finding]:
         if self._offline:
             return []
 
-        checker = self._checker or PyPIChecker()
+        checker = self._checker
         findings: list[Finding] = []
         source_lines = source.splitlines()
         seen: set[str] = set()
@@ -91,7 +91,7 @@ class PackagesRule:
                             source_lines=source_lines,
                             fix_suggestion=(
                                 f"Verify '{pkg}' is the correct package name. "
-                                "Check PyPI: https://pypi.org/search/?q={pkg}"
+                                f"Check PyPI: https://pypi.org/search/?q={pkg}"
                             ),
                         )
                     )

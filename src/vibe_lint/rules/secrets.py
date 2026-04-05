@@ -3,7 +3,7 @@ import ast
 import re
 from pathlib import Path
 from .base import RuleMetadata, make_finding
-from ..models import Finding, Severity
+from ..models import Finding, Location, Severity
 
 _METADATA = RuleMetadata(
     id="VL001",
@@ -47,31 +47,69 @@ class SecretsRule:
         findings: list[Finding] = []
         source_lines = source.splitlines()
 
+        seen_lines: set[int] = set()
+
         for node in ast.walk(tree):
-            # Check assignments: api_key = "abc123..."
+            # Check plain assignments: api_key = "abc123..."
             if isinstance(node, ast.Assign):
                 for target in node.targets:
-                    if isinstance(target, ast.Name) and _SECRET_NAME_RE.search(target.id):
+                    name = None
+                    if isinstance(target, ast.Name):
+                        name = target.id
+                    elif isinstance(target, ast.Attribute):
+                        name = target.attr
+                    if name and _SECRET_NAME_RE.search(name):
                         if isinstance(node.value, ast.Constant) and isinstance(
                             node.value.value, str
                         ):
                             val = node.value.value
                             if val and not _PLACEHOLDER_RE.search(val) and len(val) >= 8:
+                                line_no = getattr(node, "lineno", 0)
+                                seen_lines.add(line_no)
                                 findings.append(
                                     make_finding(
                                         node=node,
                                         metadata=_METADATA,
                                         message=(
-                                            f"Hardcoded secret in variable '{target.id}'. "
+                                            f"Hardcoded secret in variable '{name}'. "
                                             "Use environment variables instead."
                                         ),
                                         path=path,
                                         source_lines=source_lines,
                                         fix_suggestion=(
-                                            f"Replace with: {target.id} = os.environ['{target.id.upper()}']"
+                                            f"Replace with: {name} = os.environ['{name.upper()}']"
                                         ),
                                     )
                                 )
+
+            # Check type-annotated assignments: api_key: str = "abc123..."
+            elif isinstance(node, ast.AnnAssign):
+                name = None
+                if isinstance(node.target, ast.Name):
+                    name = node.target.id
+                elif isinstance(node.target, ast.Attribute):
+                    name = node.target.attr
+                if name and _SECRET_NAME_RE.search(name) and node.value is not None:
+                    if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                        val = node.value.value
+                        if val and not _PLACEHOLDER_RE.search(val) and len(val) >= 8:
+                            line_no = getattr(node, "lineno", 0)
+                            seen_lines.add(line_no)
+                            findings.append(
+                                make_finding(
+                                    node=node,
+                                    metadata=_METADATA,
+                                    message=(
+                                        f"Hardcoded secret in annotated variable '{name}'. "
+                                        "Use environment variables instead."
+                                    ),
+                                    path=path,
+                                    source_lines=source_lines,
+                                    fix_suggestion=(
+                                        f"Replace with: {name} = os.environ['{name.upper()}']"
+                                    ),
+                                )
+                            )
 
             # Check keyword arguments: password="hardcoded"
             elif isinstance(node, ast.keyword):
@@ -97,16 +135,24 @@ class SecretsRule:
                                 )
                             )
 
-            # Check string values that look like real secrets regardless of variable name
-            elif isinstance(node, ast.Assign):
-                pass  # already handled above
+            # Check high-confidence value patterns regardless of variable name
+            # e.g. config = "sk-abc123..." or token = "ghp_xyz..."
+            elif isinstance(node, ast.Assign) if False else False:
+                pass  # unreachable — handled above; kept to avoid removing the block accidentally
 
-        # Also do a line-level regex scan for common secret patterns
+        # Value-pattern fallback: catch secrets by value shape when variable name is not a match.
+        # Uses line-level scan to avoid duplicating AST-found findings.
         for i, line in enumerate(source_lines, start=1):
-            if _SECRET_VALUE_RE.search(line):
-                # Check if line likely assigns a secret
-                if re.search(r"=\s*['\"]", line) and _SECRET_NAME_RE.search(line):
-                    # Already caught by AST walk; avoid duplicates
-                    pass
+            if i in seen_lines:
+                continue
+            if _SECRET_VALUE_RE.search(line) and re.search(r"=\s*['\"]", line):
+                findings.append(Finding(
+                    rule_id=_METADATA.id,
+                    severity=Severity.HIGH,  # Lower confidence than name-match → HIGH not CRITICAL
+                    message="String value matches a known secret pattern (API key / token format).",
+                    location=Location(path=path, line=i),
+                    snippet=line.rstrip(),
+                    fix_suggestion="Verify this is not a real credential. Use environment variables for secrets.",
+                ))
 
         return findings

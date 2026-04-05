@@ -36,6 +36,11 @@ def _node_contains_variable(node: ast.expr) -> bool:
         for val in node.values:
             if isinstance(val, ast.FormattedValue):
                 return True
+    if isinstance(node, ast.Call):
+        func = node.func
+        # "SELECT...".format(var) — any args mean variable interpolation
+        if isinstance(func, ast.Attribute) and func.attr == "format":
+            return bool(node.args or node.keywords)
     return False
 
 
@@ -45,12 +50,20 @@ def _extract_string_parts(node: ast.expr) -> str:
         return node.value
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         return _extract_string_parts(node.left) + _extract_string_parts(node.right)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        # "SELECT ... %s" % value — left side is the SQL template
+        return _extract_string_parts(node.left)
     if isinstance(node, ast.JoinedStr):
         parts = []
         for val in node.values:
             if isinstance(val, ast.Constant):
                 parts.append(str(val.value))
         return " ".join(parts)
+    if isinstance(node, ast.Call):
+        func = node.func
+        # "SELECT...".format(var) — extract from the template string
+        if isinstance(func, ast.Attribute) and func.attr == "format":
+            return _extract_string_parts(func.value)
     return ""
 
 

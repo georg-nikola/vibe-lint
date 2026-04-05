@@ -17,15 +17,15 @@ _METADATA = RuleMetadata(
 
 
 def _is_suppressed_body(body: list[ast.stmt]) -> bool:
-    """Return True if the exception handler body is just pass (silent suppression)."""
-    for stmt in body:
-        if isinstance(stmt, ast.Pass):
-            return True
-        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant):
-            # String constant used as docstring / comment
-            continue
-        return False
-    return True
+    """Return True only if the handler body contains nothing meaningful beyond pass."""
+    # Filter out string-constant statements (inline comments / docstrings)
+    substantive = [
+        s for s in body
+        if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
+    ]
+    if not substantive:
+        return True
+    return len(substantive) == 1 and isinstance(substantive[0], ast.Pass)
 
 
 class BareExceptionRule:

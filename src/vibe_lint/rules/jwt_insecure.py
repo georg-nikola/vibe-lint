@@ -82,9 +82,14 @@ class JWTInsecureRule:
                             )
                         )
 
-            # Check for missing algorithms parameter
+            # Check for missing algorithms parameter — but skip if verify is already disabled
+            # (that finding is more severe and covers the same node)
+            verify_disabled = any(
+                kw.arg == "options" and isinstance(kw.value, ast.Dict) and _dict_has_verify_false(kw.value)
+                for kw in node.keywords
+            )
             has_algorithms = "algorithms" in kwarg_keys
-            if not has_algorithms:
+            if not has_algorithms and not verify_disabled:
                 # Also check positional args - algorithms is typically 3rd positional arg
                 # jwt.decode(token, secret, algorithms=[...])
                 if len(node.args) < 3:
