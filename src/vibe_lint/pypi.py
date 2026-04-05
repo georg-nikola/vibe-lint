@@ -1,9 +1,13 @@
 from __future__ import annotations
+import re
 import sqlite3
 import time
 from enum import Enum
 from pathlib import Path
 import requests
+
+# PEP 508 / PEP 503 normalized package name pattern
+_VALID_PACKAGE_NAME = re.compile(r"^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$")
 
 _CACHE_DIR = Path.home() / ".cache" / "vibe-lint"
 _DB_PATH = _CACHE_DIR / "pypi.db"
@@ -32,6 +36,8 @@ class PyPIChecker:
 
     def exists(self, package: str) -> PackageStatus:
         normalized = package.lower().replace("_", "-")
+        if not _VALID_PACKAGE_NAME.match(normalized):
+            return PackageStatus.UNKNOWN
         cached = self._get_cached(normalized)
         if cached is not None:
             return cached

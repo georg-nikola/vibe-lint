@@ -1,6 +1,7 @@
 from __future__ import annotations
 import ast
 import fnmatch
+import sys
 import time
 from pathlib import Path
 from typing import Iterable
@@ -46,7 +47,11 @@ class Scanner:
 
         for path in paths:
             if path.is_dir():
+                root = path.resolve()
                 for py_file in path.rglob("*.py"):
+                    # Skip symlinks that escape the scan root
+                    if py_file.is_symlink() and not py_file.resolve().is_relative_to(root):
+                        continue
                     if not self._is_ignored(py_file):
                         file_findings = self._scan_file(py_file)
                         all_findings.extend(file_findings)
@@ -84,7 +89,10 @@ class Scanner:
         for rule in self._rules:
             try:
                 findings.extend(rule.check(tree, source, path))
-            except Exception:  # noqa: BLE001 - don't let one rule crash the whole scan
-                pass
+            except Exception as exc:  # noqa: BLE001 - don't let one rule crash the whole scan
+                print(
+                    f"vibe-lint: rule '{rule.metadata.id}' failed on {path}: {exc}",
+                    file=sys.stderr,
+                )
 
         return findings

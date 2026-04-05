@@ -62,9 +62,17 @@ def scan(
     if paths is None or len(paths) == 0:
         paths = [Path(".")]
 
-    # Load config
-    start_path = config_path.parent if config_path else paths[0] if paths else Path(".")
-    config = load_config(start_path)
+    # Load config — if --config points to a file, load it directly; otherwise search upward
+    if config_path is not None:
+        if config_path.is_file():
+            from .config import _parse_config
+            import tomllib
+            with open(config_path, "rb") as _f:
+                config = _parse_config(tomllib.load(_f))
+        else:
+            config = load_config(config_path)
+    else:
+        config = load_config(paths[0] if paths else Path("."))
 
     # Apply CLI overrides
     overrides: dict = {}
